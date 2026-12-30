@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>System Alert Prank (Safe Visual)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #000; color: #fff;
+    font-family: "Consolas", "Courier New", monospace;
+    overflow: hidden; user-select: none;
+  }
+  .scene { display: none; width: 100%; height: 100%; position: relative; }
+  .active { display: flex; }
+
+  /* Scene 1: Glitch montage */
+  #s1 { flex-direction: column; justify-content: center; align-items: center; background: #000; }
+  .eye-row { display: flex; gap: 40px; align-items: center; font-size: 28px; letter-spacing: 4px; }
+  .code-dump {
+    position: absolute; inset: 0; padding: 24px;
+    color: #29ff5a; font-size: 15px; line-height: 1.35;
+    white-space: pre-wrap; opacity: 0; pointer-events: none;
+  }
+  .blue-noise {
+    position: absolute; inset: 0; opacity: 0; pointer-events: none;
+    background: repeating-linear-gradient(90deg, #0b1fff 0 8px, #000 8px 14px, #2563ff 14px 22px);
+    mix-blend-mode: screen;
+  }
+  .center-msg { font-size: 44px; font-weight: bold; text-align: center; display: none; z-index: 5; }
+  .sub { font-size: 20px; margin-top: 10px; color: #ccc; }
+  #staticCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; z-index: 10; }
+  .end-title { position: relative; z-index: 11; font-size: 64px; font-weight: 800; letter-spacing: 6px; display: none; }
+
+  /* Scene 2: Fake BSOD / Ransomware UI */
+  #s2 { background: #1428d8; padding: 24px; flex-direction: column; justify-content: space-between; }
+  .boot-overlay {
+    position: absolute; inset: 0; background: #000; padding: 24px;
+    font-size: 18px; line-height: 1.45; z-index: 20;
+  }
+  .panel {
+    border: 2px solid #fff; background: #1b34f0; padding: 18px;
+    max-width: 980px; width: 100%; margin: auto;
+  }
+  .panel-title { text-align: center; font-size: 22px; margin-bottom: 12px; font-weight: bold; }
+  .panel-text { font-size: 16px; line-height: 1.45; margin-bottom: 16px; }
+  .input-row { display: flex; gap: 12px; align-items: center; }
+  input {
+    flex: 1; padding: 10px 12px; font-size: 18px;
+    background: #0b167a; color: #fff; border: 2px solid #fff;
+    font-family: inherit; outline: none;
+  }
+  .modal {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+    justify-content: center; align-items: center; z-index: 30;
+  }
+  .modal-box {
+    background: #c40000; border: 3px solid #fff; padding: 28px 36px;
+    text-align: center; font-size: 24px; font-weight: bold; max-width: 640px;
+  }
+  .hint {
+    position: fixed; bottom: 8px; right: 12px; font-size: 12px;
+    opacity: 0.55; z-index: 50;
+  }
+</style>
+</head>
+<body>
+
+<div id="s1" class="scene active">
+  <div id="eyeStage" class="eye-row">👁 ВАС ЗАМЕТИЛИ 👁</div>
+  <pre id="codeDump" class="code-dump"></pre>
+  <div id="blueNoise" class="blue-noise"></div>
+  <div id="msg404" class="center-msg">404<div class="sub">page not found (demo)</div></div>
+  <canvas id="staticCanvas"></canvas>
+  <div id="endTitle" class="end-title">THE END.</div>
+</div>
+
+<div id="s2" class="scene">
+  <div id="bootOverlay" class="boot-overlay">
+    Booting Demo UI...<br>
+    Service UXCryptor_MOCK started.<br><br>
+    <div style="text-align:center;font-size:28px;">👁 ВАС ЗАМЕТИЛИ</div>
+  </div>
+  <div class="panel">
+    <div class="panel-title">DEMO LOCK SCREEN (SAFE PRANK)</div>
+    <div class="panel-text">
+      Це лише візуальний розіграш у браузері — жодні файли не зашифровані і система не заблокована.<br>
+      Введи будь-який код і натисни Enter, щоб перевірити реакцію вікна.
+    </div>
+    <div class="input-row">
+      <label for="codeInput">Код:</label>
+      <input id="codeInput" type="text" placeholder="1234" autocomplete="off">
+    </div>
+  </div>
+  <div id="modal" class="modal">
+    <div class="modal-box">Замечена попытка ввода (DEMO)</div>
+  </div>
+</div>
+
+<div class="hint">[1] Глітч-монтаж · [2] Синій екран · [Enter] Далі · [Esc] Чорний екран</div>
+
+<script>
+  const s1 = document.getElementById('s1');
+  const s2 = document.getElementById('s2');
+  const codeDump = document.getElementById('codeDump');
+  const blueNoise = document.getElementById('blueNoise');
+  const eyeStage = document.getElementById('eyeStage');
+  const msg404 = document.getElementById('msg404');
+  const staticCanvas = document.getElementById('staticCanvas');
+  const endTitle = document.getElementById('endTitle');
+  const bootOverlay = document.getElementById('bootOverlay');
+  const codeInput = document.getElementById('codeInput');
+  const modal = document.getElementById('modal');
+
+  let timers = [];
+  let noiseRaf = null;
+
+  function clearAll() {
+    timers.forEach(clearTimeout);
+    timers = [];
+    cancelAnimationFrame(noiseRaf);
+    staticCanvas.style.display = 'none';
+    endTitle.style.display = 'none';
+    msg404.style.display = 'none';
+    codeDump.style.opacity = 0;
+    blueNoise.style.opacity = 0;
+    eyeStage.style.display = 'flex';
+    modal.style.display = 'none';
+  }
+
+  function runScene1() {
+    clearAll();
+    s2.classList.remove('active');
+    s1.classList.add('active');
+
+    const lines = Array.from({ length: 28 }, (_, i) =>
+      `0x${(1000 + i * 37).toString(16)}  ${Math.random().toString(16).slice(2, 10)}  MOCK_PACKET_OK`
+    ).join('\n');
+    codeDump.textContent = lines;
+
+    timers.push(setTimeout(() => { eyeStage.style.display = 'none'; codeDump.style.opacity = 0.9; }, 1600));
+    timers.push(setTimeout(() => { blueNoise.style.opacity = 0.75; }, 3800));
+    timers.push(setTimeout(() => { codeDump.style.opacity = 0; blueNoise.style.opacity = 0; msg404.style.display = 'block'; }, 6200));
+    timers.push(setTimeout(() => {
+      msg404.style.display = 'none';
+      staticCanvas.style.display = 'block';
+      endTitle.style.display = 'block';
+      drawStatic();
+    }, 8500));
+  }
+
+  function runScene2() {
+    clearAll();
+    s1.classList.remove('active');
+    s2.classList.add('active');
+    bootOverlay.style.display = 'block';
+    timers.push(setTimeout(() => {
+      bootOverlay.style.display = 'none';
+      codeInput.focus();
+    }, 1800));
+  }
+
+  function drawStatic() {
+    const ctx = staticCanvas.getContext('2d');
+    const w = staticCanvas.width = window.innerWidth;
+    const h = staticCanvas.height = window.innerHeight;
+    const img = ctx.createImageData(w, h);
+    function tick() {
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = (Math.random() * 255) | 0;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      noiseRaf = requestAnimationFrame(tick);
+    }
+    tick();
+  }
+
+  codeInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      modal.style.display = 'flex';
+      setTimeout(() => { modal.style.display = 'none'; codeInput.value = ''; }, 1400);
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === '1') runScene1();
+    if (e.key === '2') runScene2();
+    if (e.key === 'Escape') {
+      clearAll();
+      s1.classList.remove('active');
+      s2.classList.remove('active');
+      document.body.style.background = '#000';
+    }
+  });
+</script>
+</body>
+</html>
