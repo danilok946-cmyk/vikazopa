@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>для Котика — Анімація розквіту квітки</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --text: #f5e9ee;
+      --muted: rgba(255, 255, 255, 0.52);
+      --panel: rgba(16, 16, 22, 0.78);
+      --panel-border: rgba(255, 255, 255, 0.12);
+      --accent: #ff5c93;
+      --accent-soft: rgba(255, 92, 147, 0.2);
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+    }
+
+    body {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255, 45, 115, 0.10), transparent 48%),
+        #000000;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top Title matching the video */
+    .title-overlay {
+      position: fixed;
+      top: clamp(24px, 6vh, 64px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      font-family: var(--mono);
+      font-size: clamp(20px, 3.2vw, 32px);
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      color: rgba(255, 245, 249, 0.94);
+      text-shadow:
+        0 0 12px rgba(255, 120, 170, 0.55),
+        0 0 32px rgba(255, 70, 130, 0.25);
+      pointer-events: none;
+      text-align: center;
+      white-space: nowrap;
+      transition: opacity 0.6s ease;
+    }
+
+    /* Subtle top-right controls */
+    .top-controls {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid var(--panel-border);
+      background: rgba(14, 14, 20, 0.62);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(255, 255, 255, 0.85);
+      border-radius: 999px;
+      height: 34px;
+      padding: 0 12px;
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(28, 28, 38, 0.85);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    .icon-btn.active {
+      border-color: rgba(255, 92, 147, 0.55);
+      background: rgba(255, 92, 147, 0.16);
+      color: #fff;
+    }
+
+    .icon-btn.square {
+      width: 34px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    /* Bottom macOS-style code window matching bloom.py in the video */
+    .code-window {
+      position: fixed;
+      bottom: clamp(14px, 3vh, 28px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(92vw, 560px);
+      border-radius: 14px;
+      background: rgba(16, 17, 23, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow:
+        0 20px 55px rgba(0, 0, 0, 0.68),
+        0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      overflow: hidden;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .code-window.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(18px) scale(0.98);
+    }
+
+    .code-header {
+      height: 34px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .traffic-lights {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      width: 52px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .dot.red { background: #ff5f57; }
+    .dot.yellow { background: #febc2e; }
+    .dot.green { background: #28c840; }
+
+    .code-title {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.56);
+      letter-spacing: 0.01em;
+    }
+
+    .code-close {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.45);
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      margin-left: 28px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .code-close:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #fff;
+    }
+
+    .code-viewport {
+      position: relative;
+      height: 152px;
+      overflow: hidden;
+      padding: 8px 0;
+      mask-image: linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 16%, black 84%, transparent 100%);
+    }
+
+    .code-lines {
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 20px;
+      will-change: transform;
+      padding: 0 12px 0 0;
+    }
+
+    .code-line {
+      display: flex;
+      align-items: center;
+      height: 20px;
+      white-space: pre;
+      padding-left: 10px;
+      padding-right: 12px;
+      border-left: 2px solid transparent;
+      color: rgba(226, 232, 240, 0.85);
+      transition: background 0.16s ease;
+    }
+
+    .code-line.active {
+      background: rgba(255, 255, 255, 0.075);
+      border-left-color: var(--accent);
+    }
+
+    .ln {
+      width: 28px;
+      flex: 0 0 28px;
+      text-align: right;
+      margin-right: 14px;
+      color: rgba(255, 255, 255, 0.25);
+      user-select: none;
+    }
+
+    .tok-kw { color: #ff7ab2; }
+    .tok-fn { color: #79d2ff; }
+    .tok-num { color: #f6c177; }
+    .tok-str { color: #a3e6b5; }
+    .tok-cm { color: rgba(255, 255, 255, 0.36); font-style: italic; }
+
+    /* Customize Drawer */
+    .settings-panel {
+      position: fixed;
+      top: 56px;
+      right: 14px;
+      z-index: 40;
+      width: min(92vw, 290px);
+      background: rgba(16, 17, 23, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 16px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px) scale(0.98);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .settings-panel.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.6);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .field input[type="text"] {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 9px;
+      padding: 8px 10px;
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .field input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .palette-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .swatch {
+      height: 30px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .swatch:hover { transform: scale(1.04); }
+    .swatch.active { border-color: #fff; }
+
+    .range-input {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.84);
+      cursor: pointer;
+    }
+
+    .panel-actions {
+      display: flex;
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-primary {
+      flex: 1;
+      border: none;
+      border-radius: 9px;
+      padding: 8px 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: filter 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-primary:active { transform: scale(0.97); }
+
+    .btn-ghost {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 9px;
+      padding: 8px 10px;
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.1); }
+
+    /* Subtle progress bar along the very bottom */
+    .timeline-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), #fff);
+      opacity: 0.45;
+      z-index: 35;
+      width: 0%;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(24, 24, 32, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 600px) {
+      .code-viewport { height: 132px; }
+      .code-lines { font-size: 10px; line-height: 18px; }
+      .code-line { height: 18px; }
+      .icon-btn .label-text { display: none; }
+      .icon-btn { width: 34px; padding: 0; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div class="title-overlay" id="titleOverlay">для Котика</div>
+
+  <div class="top-controls">
+    <button class="icon-btn square" id="playPauseBtn" title="Пауза / Відтворення" aria-label="Пауза або відтворення">
+      <svg id="pauseIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+        <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+        <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+      </svg>
+      <svg id="playIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:none">
+        <polygon points="6,4 20,12 6,20"></polygon>
+      </svg>
+    </button>
+    <button class="icon-btn square" id="replayBtn" title="Спочатку" aria-label="Запустити спочатку">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+        <path d="M3 3v5h5"></path>
+      </svg>
+    </button>
+    <button class="icon-btn active" id="codeToggleBtn" title="Показати/сховати вікно коду">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="16 18 22 12 16 6"></polyline>
+        <polyline points="8 6 2 12 8 18"></polyline>
+      </svg>
+      <span class="label-text">Код</span>
+    </button>
+    <button class="icon-btn" id="settingsBtn" title="Налаштувати текст і кольори">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+      <span class="label-text">Налаштувати</span>
+    </button>
+  </div>
+
+  <!-- Settings Popover -->
+  <div class="settings-panel" id="settingsPanel">
+    <div class="panel-title">
+      <span>Налаштування анімації</span>
+      <button class="code-close" id="closeSettingsBtn" aria-label="Закрити" style="margin:0">&times;</button>
+    </div>
+
+    <div class="field">
+      <label for="titleInput">Заголовок зверху</label>
+      <input type="text" id="titleInput" value="для Котика" maxlength="40" />
+    </div>
+
+    <div class="field">
+      <label for="wordInput">Текст на пелюстках</label>
+      <input type="text" id="wordInput" value="Вікуша❤ " maxlength="32" />
+    </div>
+
+    <div class="field">
+      <label>Колірна палітра</label>
+      <div class="palette-row" id="paletteRow">
+        <button class="swatch active" data-palette="rose" title="Рожевий" style="background:linear-gradient(135deg,#660f33,#ff3b82,#ffe5f0)"></button>
+        <button class="swatch" data-palette="crimson" title="Червоний" style="background:linear-gradient(135deg,#5a0915,#e61c3a,#ffdfe3)"></button>
+        <button class="swatch" data-palette="lavender" title="Лаванда" style="background:linear-gradient(135deg,#2e1065,#a855f7,#f3e8ff)"></button>
+        <button class="swatch" data-palette="gold" title="Золотий" style="background:linear-gradient(135deg,#5c3004,#f59e0b,#fef3c7)"></button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="speedRange">Швидкість <span id="speedLabel">1.0×</span></label>
+      <input type="range" id="speedRange" class="range-input" min="0.5" max="2" step="0.1" value="1" />
+    </div>
+
+    <label class="toggle-row">
+      <span>Світіння (bloom glow)</span>
+      <input type="checkbox" id="glowToggle" checked />
+    </label>
+
+    <div class="panel-actions">
+      <button class="btn-primary" id="downloadBtn">Завантажити HTML</button>
+      <button class="btn-ghost" id="resetBtn">Скинути</button>
+    </div>
+  </div>
+
+  <!-- macOS-style bloom.py overlay -->
+  <div class="code-window" id="codeWindow">
+    <div class="code-header">
+      <div class="traffic-lights">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+      </div>
+      <div class="code-title">bloom.py — main()</div>
+      <button class="code-close" id="closeCodeBtn" title="Сховати вікно коду" aria-label="Сховати">&times;</button>
+    </div>
+    <div class="code-viewport">
+      <div class="code-lines" id="codeLines"></div>
+    </div>
+  </div>
+
+  <div class="timeline-bar" id="timelineBar"></div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      // Offscreen low-res canvas for silky fast glow/bloom pass
+      const glowCanvas = document.createElement('canvas');
+      const gCtx = glowCanvas.getContext('2d');
+
+      const titleOverlay = document.getElementById('titleOverlay');
+      const codeWindow = document.getElementById('codeWindow');
+      const codeLinesEl = document.getElementById('codeLines');
+      const timelineBar = document.getElementById('timelineBar');
+      const toastEl = document.getElementById('toast');
+
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const playIcon = document.getElementById('playIcon');
+      const replayBtn = document.getElementById('replayBtn');
+      const codeToggleBtn = document.getElementById('codeToggleBtn');
+      const closeCodeBtn = document.getElementById('closeCodeBtn');
+      const settingsBtn = document.getElementById('settingsBtn');
+      const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+      const settingsPanel = document.getElementById('settingsPanel');
+      const titleInput = document.getElementById('titleInput');
+      const wordInput = document.getElementById('wordInput');
+      const speedRange = document.getElementById('speedRange');
+      const speedLabel = document.getElementById('speedLabel');
+      const glowToggle = document.getElementById('glowToggle');
+      const paletteRow = document.getElementById('paletteRow');
+      const downloadBtn = document.getElementById('downloadBtn');
+      const resetBtn = document.getElementById('resetBtn');
+
+      const LOOP_DURATION = 15.0;
+      const DISSOLVE_START = 10.6;
+
+      const PALETTES = {
+        rose: {
+          accent: '#ff5c93',
+          bgGlow: 'rgba(255, 45, 115, 0.11)',
+          stops: [
+            [0.00, [32, 4, 16]],
+            [0.28, [142, 16, 62]],
+            [0.58, [236, 48, 118]],
+            [0.82, [255, 152, 196]],
+            [1.00, [255, 250, 253]]
+          ]
+        },
+        crimson: {
+          accent: '#ff3b5c',
+          bgGlow: 'rgba(230, 28, 58, 0.12)',
+          stops: [
+            [0.00, [45, 4, 10]],
+            [0.32, [150, 14, 30]],
+            [0.64, [232, 42, 68]],
+            [0.86, [255, 145, 160]],
+            [1.00, [255, 240, 242]]
+          ]
+        },
+        lavender: {
+          accent: '#b47aff',
+          bgGlow: 'rgba(168, 85, 247, 0.12)',
+          stops: [
+            [0.00, [30, 10, 56]],
+            [0.32, [108, 42, 185]],
+            [0.64, [186, 108, 255]],
+            [0.86, [228, 188, 255]],
+            [1.00, [250, 244, 255]]
+          ]
+        },
+        gold: {
+          accent: '#f5b041',
+          bgGlow: 'rgba(245, 158, 11, 0.11)',
+          stops: [
+            [0.00, [52, 22, 4]],
+            [0.32, [168, 78, 12]],
+            [0.64, [242, 152, 34]],
+            [0.86, [255, 214, 128]],
+            [1.00, [255, 248, 228]]
+          ]
+        }
+      };
+
+      const state = {
+        title: 'для Котика',
+        word: 'Вікуша❤ ',
+        palette: 'rose',
+        speed: 1.0,
+        glow: true,
+        paused: false,
+        showCode: true,
+        t: 4.8,
+        dissolveInitialized: false,
+        particles: [],
+        lastFrame: performance.now(),
+        dpr: 1,
+        width: 800,
+        height: 600,
+        cols: 84,
+        rows: 36,
+        cellW: 9,
+        cellH: 13
+      };
+
+      // Build the decorative scrolling Python code lines (matching bloom.py from the video)
+      function getCodeLines() {
+        const safeTitle = state.title.replace(/"/g, '\\"');
+        const safeWord = state.word.replace(/"/g, '\\"');
+        return [
+          'import math, random',
+          `WORD = "${safeWord}"`,
+          'LAYERS = [(6, 0.62), (9, 0.88), (12, 1.15), (15, 1.38)]',
+          '',
+          'def petal(layer, i, u, v, bloom):',
+          '    k, length = LAYERS[layer]',
+          '    phi = 2 * math.pi * i / k + layer * 0.67',
+          '    tilt = mix(0.06, 0.38 + layer * 0.21, ease(bloom))',
+          '    a = tilt + curl(layer, bloom) * u * u',
+          '    width = length * math.sin(math.pi * u) ** 0.75',
+          '    return rotate(phi, along(u * length, a), v * width)',
+          '',
+          'def shade(normal, light=(-0.45, -0.70, 0.55)):',
+          '    diffuse = max(0.0, dot(normal, light))',
+          '    rim = (1 - abs(normal.y)) ** 2 * 0.35',
+          '    return 0.10 + 0.78 * diffuse + rim',
+          '',
+          'def render(screen, t):',
+          '    bloom = ease((t - 0.7) / 4.3)',
+          '    zbuf = [[math.inf] * screen.cols for _ in range(screen.rows)]',
+          '    for layer, (k, _) in enumerate(LAYERS):',
+          '        for i in range(k):',
+          '            for u, v in grid(16, 13):',
+          '                p, n = petal(layer, i, u, v, bloom), normal()',
+          '                x, y, depth = project(p, yaw=t * 0.45)',
+          '                if depth < zbuf[y][x]:',
+          '                    zbuf[y][x] = depth',
+          '                    ch = WORD[(x + y * 3) % len(WORD)]',
+          '                    screen.put(x, y, ch, palette(shade(n)))',
+          '    screen.glow(radius=5, strength=0.55)',
+          '',
+          'def dissolve(screen, dt, t):',
+          '    for p in screen.particles():',
+          '        p.x += p.vx * dt',
+          '        p.y += math.sin(t * 3 + p.phase) * 18 * dt',
+          '        p.fade(1.7)',
+          '',
+          'def main():',
+          `    screen = Screen(title="${safeTitle}")`,
+          '    while screen.open:',
+          '        t = screen.time % 15',
+          '        render(screen, t) if t < 10.6 else dissolve(screen, t)',
+          '        screen.flip(fps=60)',
+          '',
+          'if __name__ == "__main__":',
+          '    main()'
+        ];
+      }
+
+      function highlightPython(line) {
+        const esc = line
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        if (!esc.trim()) return ' ';
+        return esc
+          .replace(/(".*?")/g, '<span class="tok-str">$1</span>')
+          .replace(/\b(def|for|in|if|else|return|while|import|and|or)\b/g, '<span class="tok-kw">$1</span>')
+          .replace(/\b(petal|shade|render|dissolve|main|mix|ease|curl|rotate|along|dot|max|abs|grid|project|len|range|enumerate|Screen|palette|normal)\b/g, '<span class="tok-fn">$1</span>')
+          .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
+      }
+
+      let codeLineNodes = [];
+      function buildCodePanel() {
+        const lines = getCodeLines();
+        codeLinesEl.innerHTML = lines.map((ln, idx) =>
+          `<div class="code-line"><span class="ln">${idx + 1}</span><span>${highlightPython(ln)}</span></div>`
+        ).join('');
+        codeLineNodes = Array.from(codeLinesEl.querySelectorAll('.code-line'));
+      }
+
+      let lastActiveLine = -1;
+      function updateCodeScroll(t) {
+        if (!state.showCode || !codeLineNodes.length) return;
+        const total = codeLineNodes.length;
+        const frac = t / LOOP_DURATION;
+        const activeIdx = Math.min(total - 1, Math.floor(frac * total));
+        if (activeIdx !== lastActiveLine) {
+          if (lastActiveLine >= 0 && codeLineNodes[lastActiveLine]) {
+            codeLineNodes[lastActiveLine].classList.remove('active');
+          }
+          codeLineNodes[activeIdx].classList.add('active');
+          lastActiveLine = activeIdx;
+        }
+        const rowH = window.innerWidth <= 600 ? 18 : 20;
+        const viewH = window.innerWidth <= 600 ? 132 : 152;
+        const centerOffset = viewH / 2 - rowH / 2;
+        const y = centerOffset - (frac * (total - 1)) * rowH;
+        codeLinesEl.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      function clamp(v, min, max) {
+        return v < min ? min : v > max ? max : v;
+      }
+
+      function mix(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function easeOutCubic(x) {
+        const c = clamp(x, 0, 1);
+        return 1 - Math.pow(1 - c, 3);
+      }
+
+      function sampleColor(shade, paletteKey) {
+        const stops = PALETTES[paletteKey].stops;
+        const s = clamp(shade, 0, 1);
+        for (let i = 0; i < stops.length - 1; i++) {
+          const [p0, c0] = stops[i];
+          const [p1, c1] = stops[i + 1];
+          if (s >= p0 && s <= p1) {
+            const f = (s - p0) / (p1 - p0);
+            return [
+              Math.round(mix(c0[0], c1[0], f)),
+              Math.round(mix(c0[1], c1[1], f)),
+              Math.round(mix(c0[2], c1[2], f))
+            ];
+          }
+        }
+        return stops[stops.length - 1][1];
+      }
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        state.dpr = dpr;
+        state.width = w;
+        state.height = h;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Low-res glow canvas (half scale for smooth, fast bloom)
+        const gScale = 0.35;
+        glowCanvas.width = Math.max(120, Math.round(w * gScale));
+        glowCanvas.height = Math.max(90, Math.round(h * gScale));
+
+        // Adapt character grid cleanly to phone, tablet, and desktop
+        const fontSize = clamp(Math.min(w, h) * 0.021, 9.5, 14);
+        state.fontSize = fontSize;
+        state.cellW = fontSize * 0.68;
+        state.cellH = fontSize * 1.02;
+
+        const maxFlowerW = Math.min(w * 0.92, h * 0.68, 560);
+        const maxFlowerH = Math.min(h * 0.56, maxFlowerW * 0.96);
+        state.cols = Math.max(54, Math.min(104, Math.floor(maxFlowerW / state.cellW)));
+        state.rows = Math.max(30, Math.min(54, Math.floor(maxFlowerH / state.cellH)));
+      }
+
+      // Layer configuration matching a lush layered rose/peony
+      const LAYERS = [
+        { k: 5,  len: 0.46, width: 0.36, tiltMin: 0.10, tiltMax: 0.42, curl: 0.42, yOff: 0.08, phase: 0.00 },
+        { k: 7,  len: 0.72, width: 0.56, tiltMin: 0.18, tiltMax: 0.68, curl: 0.52, yOff: 0.04, phase: 0.74 },
+        { k: 9,  len: 0.98, width: 0.74, tiltMin: 0.28, tiltMax: 0.94, curl: 0.56, yOff: 0.00, phase: 1.48 },
+        { k: 11, len: 1.24, width: 0.88, tiltMin: 0.38, tiltMax: 1.18, curl: 0.50, yOff: -0.05, phase: 2.22 },
+        { k: 13, len: 1.48, width: 1.00, tiltMin: 0.48, tiltMax: 1.38, curl: 0.38, yOff: -0.10, phase: 2.96 }
+      ];
+
+      function petalPoint(layer, phi, u, v, bloom) {
+        const b = easeOutCubic(bloom);
+        // Opening tilt from closed bud to wide blooming flower
+        const tilt = mix(layer.tiltMin, layer.tiltMax, b);
+        const curlAmt = layer.curl * mix(0.25, 1.0, b);
+        const angle = tilt + curlAmt * (u * u);
+
+        // Rounded, slightly ruffled rose petal width
+        const widthProfile = Math.pow(Math.sin(Math.PI * clamp(u, 0, 1)), 0.72) * (0.85 + 0.15 * Math.sin(u * Math.PI));
+        const halfW = layer.width * 0.52 * widthProfile;
+
+        // Slight inward cupping along v
+        const cup = -0.18 * (v * v) * Math.sin(Math.PI * u) * layer.len;
+        // Subtle organic ruffle at outer petal edge
+        const ruffle = 0.038 * Math.sin(v * Math.PI * 2.2 + phi * 3.0) * Math.pow(u, 2.2) * b;
+
+        const scaleR = mix(0.24, 1.0, b);
+        const r = layer.len * scaleR * u * Math.sin(angle) + cup + ruffle * 0.4;
+        const y = layer.len * scaleR * u * Math.cos(angle) + layer.yOff * scaleR - 0.12 * (v * v) * Math.pow(u, 1.4);
+
+        const lat = v * halfW * scaleR;
+        const sinP = Math.sin(phi);
+        const cosP = Math.cos(phi);
+
+        // Local tangent around radial direction
+        const x = r * cosP - lat * sinP;
+        const z = r * sinP + lat * cosP;
+        return [x, y, z];
+      }
+
+      // Normalized light vector (upper-front-left)
+      const LIGHT = (() => {
+        const lx = -0.45, ly = 0.72, lz = 0.56;
+        const d = Math.hypot(lx, ly, lz);
+        return [lx / d, ly / d, lz / d];
+      })();
+
+      let frameBuffer = [];
+
+      function computeFlowerFrame(t) {
+        const cols = state.cols;
+        const rows = state.rows;
+        const totalCells = cols * rows;
+        const zbuf = new Float32Array(totalCells);
+        zbuf.fill(Infinity);
+        const buf = new Array(totalCells);
+
+        const bloomRaw = (t - 0.45) / 4.4;
+        const bloom = clamp(bloomRaw, 0.02, 1.0);
+        const scaleIn = easeOutCubic(clamp((t - 0.15) / 2.2, 0.0, 1.0));
+        const word = (state.word && state.word.length > 0) ? state.word : 'Вікуша❤ ';
+
+        // Gentle continuous rotation & camera tilt looking into the flower heart
+        const yaw = t * 0.40;
+        const pitch = 1.06 + Math.sin(t * 0.42) * 0.05;
+        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        const cosX = Math.cos(pitch), sinX = Math.sin(pitch);
+
+        const uSteps = 18;
+        const vSteps = 15;
+        const eps = 0.025;
+
+        const baseScale = Math.min(cols * state.cellW, rows * state.cellH) * 0.43 * mix(0.32, 1.0, scaleIn);
+        const camDist = 3.85;
+
+        for (let lIdx = 0; lIdx < LAYERS.length; lIdx++) {
+          const layer = LAYERS[lIdx];
+          // Inner petals appear first, outer petals unfold slightly later
+          const layerBloom = clamp((bloom - lIdx * 0.06) / (1.0 - lIdx * 0.05), 0.0, 1.0);
+          if (layerBloom <= 0.01 && lIdx > 1) continue;
+
+          for (let i = 0; i < layer.k; i++) {
+            const phi = (2 * Math.PI * i) / layer.k + layer.phase + (lIdx % 2 === 0 ? 0.12 : -0.08);
+            for (let iu = 1; iu <= uSteps; iu++) {
+              const u = iu / uSteps;
+              for (let iv = 0; iv <= vSteps; iv++) {
+                const v = (iv / vSteps) * 2 - 1;
+
+                const p = petalPoint(layer, phi, u, v, layerBloom);
+                const pu = petalPoint(layer, phi, Math.min(1, u + eps), v, layerBloom);
+                const pv = petalPoint(layer, phi, u, Math.min(1, v + eps), layerBloom);
+
+                // Surface normal from finite differences
+                const ux = pu[0] - p[0], uy = pu[1] - p[1], uz = pu[2] - p[2];
+                const vx = pv[0] - p[0], vy = pv[1] - p[1], vz = pv[2] - p[2];
+                let nx = uy * vz - uz * vy;
+                let ny = uz * vx - ux * vz;
+                let nz = ux * vy - uy * vx;
+                const nl = Math.hypot(nx, ny, nz) || 1;
+                nx /= nl; ny /= nl; nz /= nl;
+
+                // Rotate position by yaw (Y axis) then pitch (X axis)
+                const px1 = p[0] * cosY + p[2] * sinY;
+                const pz1 = -p[0] * sinY + p[2] * cosY;
+                const py2 = p[1] * cosX - pz1 * sinX;
+                const pz2 = p[1] * sinX + pz1 * cosX;
+
+                // Rotate normal the same way
+                const nx1 = nx * cosY + nz * sinY;
+                const nz1 = -nx * sinY + nz * cosY;
+                const ny2 = ny * cosX - nz1 * sinX;
+                const nz2 = ny * sinX + nz1 * cosX;
+
+                const depth = camDist - pz2;
+                if (depth <= 0.4) continue;
+
+                const proj = camDist / depth;
+                const sx = Math.round(cols / 2 + (px1 * proj * baseScale) / state.cellW);
+                const sy = Math.round(rows / 2 - (py2 * proj * baseScale) / state.cellH);
+                if (sx < 0 || sx >= cols || sy < 0 || sy >= rows) continue;
+
+                const idx = sy * cols + sx;
+                if (depth < zbuf[idx]) {
+                  zbuf[idx] = depth;
+
+                  // High-contrast rose petal shading: deep inner creases, bright glowing outer petal rims
+                  const ndotl = Math.abs(nx1 * LIGHT[0] + ny2 * LIGHT[1] + nz2 * LIGHT[2]);
+                  const tipHighlight = Math.pow(u, 2.6) * 0.52;
+                  const rimHighlight = Math.pow(Math.abs(v), 2.8) * 0.28;
+                  const creaseAO = mix(0.14, 1.0, Math.pow(u, 1.35));
+                  const layerDepth = mix(0.55, 1.0, 1.0 - lIdx * 0.08);
+                  const shade = clamp((0.06 + 0.46 * ndotl + tipHighlight + rimHighlight) * creaseAO * layerDepth, 0.04, 1.0);
+
+                  const chIdx = (sx + sy * 3) % word.length;
+                  const ch = word[chIdx];
+                  if (ch === ' ') {
+                    buf[idx] = { ch: ' ', shade: shade * 0.3, sx, sy };
+                  } else {
+                    buf[idx] = { ch, shade, sx, sy };
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Subtle glowing stamen core dots at the very start / center
+        const centerFade = clamp(1.0 - (t - 0.1) / 3.8, 0.18, 1.0);
+        for (let a = 0; a < 22; a++) {
+          const ang = a * 2.39996 + yaw * 1.4;
+          const rad = Math.sqrt(a / 22) * 0.22;
+          const sx = Math.round(cols / 2 + (Math.cos(ang) * rad * baseScale) / state.cellW);
+          const sy = Math.round(rows / 2 + (Math.sin(ang) * rad * baseScale * 0.7) / state.cellH);
+          if (sx >= 0 && sx < cols && sy >= 0 && sy < rows) {
+            const idx = sy * cols + sx;
+            if (!buf[idx]) {
+              buf[idx] = { ch: a % 2 === 0 ? '✦' : '·', shade: 0.9 * centerFade, sx, sy };
+            }
+          }
+        }
+
+        return buf;
+      }
+
+      function getFlowerOrigin() {
+        const w = state.width;
+        const h = state.height;
+        const gridW = state.cols * state.cellW;
+        const gridH = state.rows * state.cellH;
+        const topReserve = Math.min(h * 0.11, 84);
+        const bottomReserve = state.showCode ? (w <= 600 ? 186 : 210) : 40;
+        const availH = Math.max(120, h - topReserve - bottomReserve);
+        return {
+          x: (w - gridW) / 2,
+          y: topReserve + (availH - gridH) / 2
+        };
+      }
+
+      function spawnDissolveParticles(buf) {
+        const origin = getFlowerOrigin();
+        const cx = state.width / 2;
+        const cy = origin.y + (state.rows * state.cellH) / 2;
+        const list = [];
+
+        for (let i = 0; i < buf.length; i++) {
+          const cell = buf[i];
+          if (!cell || cell.ch === ' ') continue;
+          // Sample slightly fewer on ultra-dense screens so particles stay airy and crisp
+          if (cell.ch === '·' && Math.random() < 0.45) continue;
+          const px = origin.x + cell.sx * state.cellW + state.cellW / 2;
+          const py = origin.y + cell.sy * state.cellH + state.cellH / 2;
+          const dx = px - cx;
+          const dy = py - cy;
+          const dist = Math.hypot(dx, dy) || 1;
+          const speed = 18 + Math.random() * 68;
+          const rgb = sampleColor(cell.shade, state.palette);
+          list.push({
+            x: px,
+            y: py,
+            vx: (dx / dist) * speed * (0.45 + Math.random() * 0.9) + (Math.random() - 0.5) * 26,
+            vy: (dy / dist) * speed * 0.35 - (18 + Math.random() * 54),
+            ch: cell.ch,
+            rgb,
+            phase: Math.random() * Math.PI * 2,
+            life: 1.0,
+            decay: 0.24 + Math.random() * 0.28,
+            size: state.fontSize * (0.85 + Math.random() * 0.28)
+          });
+        }
+        state.particles = list;
+      }
+
+      function renderScene(dt) {
+        const w = state.width;
+        const h = state.height;
+        const pal = PALETTES[state.palette];
+
+        // Clear pure dark background with subtle central colored aura
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, w, h);
+
+        const origin = getFlowerOrigin();
+        const centerX = w / 2;
+        const centerY = origin.y + (state.rows * state.cellH) / 2;
+        const auraR = Math.min(w, h) * 0.46;
+        const grad = ctx.createRadialGradient(centerX, centerY, 8, centerX, centerY, auraR);
+        const fadeAura = state.t < DISSOLVE_START
+          ? clamp(state.t / 1.8, 0, 1)
+          : clamp(1 - (state.t - DISSOLVE_START) / 3.2, 0, 1);
+        grad.addColorStop(0, pal.bgGlow);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = fadeAura;
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalAlpha = 1;
+
+        const useGlow = state.glow;
+        if (useGlow) {
+          gCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
+        }
+
+        const scaleGX = glowCanvas.width / w;
+        const scaleGY = glowCanvas.height / h;
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `600 ${state.fontSize}px ${getComputedStyle(document.documentElement).getPropertyValue('--mono')}`;
+
+        if (state.t < DISSOLVE_START) {
+          state.dissolveInitialized = false;
+          const fadeIn = clamp((state.t - 0.1) / 1.0, 0, 1);
+          frameBuffer = computeFlowerFrame(state.t);
+
+          for (let i = 0; i < frameBuffer.length; i++) {
+            const cell = frameBuffer[i];
+            if (!cell || cell.ch === ' ') continue;
+            const px = origin.x + cell.sx * state.cellW + state.cellW / 2;
+            const py = origin.y + cell.sy * state.cellH + state.cellH / 2;
+            const [r, g, b] = sampleColor(cell.shade, state.palette);
+            const alpha = fadeIn * clamp(0.35 + cell.shade * 0.72, 0.25, 1.0);
+
+            ctx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+            ctx.fillText(cell.ch, px, py);
+
+            if (useGlow && cell.shade > 0.44) {
+              const gAlpha = alpha * (0.28 + cell.shade * 0.45);
+              gCtx.fillStyle = `rgba(${r},${g},${b},${gAlpha.toFixed(3)})`;
+              const rad = Math.max(1.8, (state.fontSize * scaleGX) * (1.25 + cell.shade * 1.1));
+              gCtx.beginPath();
+              gCtx.arc(px * scaleGX, py * scaleGY, rad, 0, Math.PI * 2);
+              gCtx.fill();
+            }
+          }
+        } else {
+          if (!state.dissolveInitialized) {
+            state.dissolveInitialized = true;
+            if (!frameBuffer.length) frameBuffer = computeFlowerFrame(DISSOLVE_START - 0.05);
+            spawnDissolveParticles(frameBuffer);
+          }
+
+          for (let i = 0; i < state.particles.length; i++) {
+            const p = state.particles[i];
+            if (p.life <= 0) continue;
+
+            if (!state.paused) {
+              p.x += p.vx * dt;
+              p.y += p.vy * dt + Math.sin(state.t * 3 + p.phase) * 18 * dt;
+              p.vx *= Math.pow(0.86, dt);
+              p.life -= p.decay * dt;
+            }
+            if (p.life <= 0) continue;
+
+            const [r, g, b] = p.rgb;
+            const a = clamp(p.life, 0, 1);
+            ctx.fillStyle = `rgba(${r},${g},${b},${a.toFixed(3)})`;
+            ctx.fillText(p.ch, p.x, p.y);
+
+            if (useGlow && a > 0.15) {
+              gCtx.fillStyle = `rgba(${r},${g},${b},${(a * 0.55).toFixed(3)})`;
+              gCtx.beginPath();
+              gCtx.arc(p.x * scaleGX, p.y * scaleGY, Math.max(1.6, 3.2 * a), 0, Math.PI * 2);
+              gCtx.fill();
+            }
+          }
+        }
+
+        // Composite the soft blurred glow pass using additive 'lighter' blending
+        if (useGlow) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.filter = 'blur(6px)';
+          ctx.globalAlpha = 0.54;
+          ctx.drawImage(glowCanvas, 0, 0, w, h);
+          ctx.filter = 'none';
+          ctx.restore();
+        }
+
+        // Update top title visibility subtly near end of loop
+        const titleAlpha = state.t > 13.8 ? clamp(1 - (state.t - 13.8) / 1.0, 0.25, 1) : 1;
+        titleOverlay.style.opacity = titleAlpha.toFixed(2);
+        timelineBar.style.width = `${((state.t / LOOP_DURATION) * 100).toFixed(2)}%`;
+        updateCodeScroll(state.t);
+      }
+
+      function applyPalette(key) {
+        state.palette = key;
+        const accent = PALETTES[key].accent;
+        document.documentElement.style.setProperty('--accent', accent);
+        document.querySelectorAll('.swatch').forEach(el => {
+          el.classList.toggle('active', el.dataset.palette === key);
+        });
+      }
+
+      // Animation loop
+      let rafId = null;
+      function tick(now) {
+        const rawDt = (now - state.lastFrame) / 1000;
+        state.lastFrame = now;
+        const dt = Math.min(rawDt, 0.05) * state.speed;
+
+        if (!state.paused) {
+          state.t += dt;
+          if (state.t >= LOOP_DURATION) {
+            state.t = 0;
+            state.dissolveInitialized = false;
+            state.particles = [];
+          }
+        }
+
+        renderScene(dt);
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // Controls wiring
+      playPauseBtn.addEventListener('click', () => {
+        state.paused = !state.paused;
+        pauseIcon.style.display = state.paused ? 'none' : 'block';
+        playIcon.style.display = state.paused ? 'block' : 'none';
+      });
+
+      replayBtn.addEventListener('click', () => {
+        state.t = 0.05;
+        state.dissolveInitialized = false;
+        state.particles = [];
+        state.paused = false;
+        pauseIcon.style.display = 'block';
+        playIcon.style.display = 'none';
+      });
+
+      function setCodeVisible(visible) {
+        state.showCode = visible;
+        codeWindow.classList.toggle('hidden', !visible);
+        codeToggleBtn.classList.toggle('active', visible);
+      }
+
+      codeToggleBtn.addEventListener('click', () => setCodeVisible(!state.showCode));
+      closeCodeBtn.addEventListener('click', () => setCodeVisible(false));
+
+      settingsBtn.addEventListener('click', () => {
+        settingsPanel.classList.toggle('open');
+        settingsBtn.classList.toggle('active', settingsPanel.classList.contains('open'));
+      });
+      closeSettingsBtn.addEventListener('click', () => {
+        settingsPanel.classList.remove('open');
+        settingsBtn.classList.remove('active');
+      });
+
+      titleInput.addEventListener('input', () => {
+        state.title = titleInput.value;
+        titleOverlay.textContent = state.title || ' ';
+        buildCodePanel();
+      });
+
+      wordInput.addEventListener('input', () => {
+        state.word = wordInput.value || ' ';
+        buildCodePanel();
+      });
+
+      paletteRow.addEventListener('click', (e) => {
+        const btn = e.target.closest('.swatch');
+        if (btn && btn.dataset.palette) {
+          applyPalette(btn.dataset.palette);
+        }
+      });
+
+      speedRange.addEventListener('input', () => {
+        state.speed = parseFloat(speedRange.value);
+        speedLabel.textContent = `${state.speed.toFixed(1)}×`;
+      });
+
+      glowToggle.addEventListener('change', () => {
+        state.glow = glowToggle.checked;
+      });
+
+      resetBtn.addEventListener('click', () => {
+        state.title = 'для Котика';
+        state.word = 'Вікуша❤ ';
+        state.speed = 1.0;
+        state.glow = true;
+        titleInput.value = state.title;
+        wordInput.value = state.word;
+        speedRange.value = '1';
+        speedLabel.textContent = '1.0×';
+        glowToggle.checked = true;
+        titleOverlay.textContent = state.title;
+        applyPalette('rose');
+        buildCodePanel();
+        setCodeVisible(true);
+        state.t = 0.2;
+        state.dissolveInitialized = false;
+        showToast('Стандартні налаштування відновлено');
+      });
+
+      downloadBtn.addEventListener('click', () => {
+        try {
+          const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'bloom_flower.html';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('Файл bloom_flower.html збережено');
+        } catch (err) {
+          showToast('Не вдалося завантажити файл');
+        }
+      });
+
+      // Space toggles play/pause, R replays
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          playPauseBtn.click();
+        } else if (e.key === 'r' || e.key === 'R') {
+          replayBtn.click();
+        }
+      });
+
+      window.addEventListener('resize', resize);
+
+      // Init
+      buildCodePanel();
+      resize();
+      if (rafId) cancelAnimationFrame(rafId);
+      state.lastFrame = performance.now();
+      rafId = requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
